@@ -409,7 +409,19 @@ const SUBC={
  ang:'#ffb3de',grass:'#b6e04a',conif:'#2f9e6a',mush:'#e07a5f',
  // microbes
  cyan:'#8ef2b6',actin:'#6ee7b7',asg:'#e8b4ff',eury:'#a066f0',red:'#e0506e'};
-const ncol=n=>{if(n._c)return n._c;for(let m=n;m;m=N[m.p])if(SUBC[m.id])return n._c=SUBC[m.id];return n._c=COL[n.g]};
+// Branch colours: a group in SUBC (or the start of a new main group in COL) gets exactly that colour (its "anchor").
+// Everything below an anchor stays in that colour family: siblings get a small hue fan (HUESTEP degrees apart) plus a little lightness alternation,
+// and the total drift from the anchor is capped (MAXDEV degrees, MAXL lightness) so a lineage always reads as one colour.
+// To make a branch its own colour, add it to SUBC (see below, "extra anchors").
+const HUESTEP=14,HUEPOOL=70,DECAY=.8,MAXDEV=28,MAXL=11;
+const hexHsl=h=>{const r=parseInt(h.slice(1,3),16)/255,g=parseInt(h.slice(3,5),16)/255,b=parseInt(h.slice(5,7),16)/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn,l=(mx+mn)/2;let hh=0;if(d){hh=mx==r?((g-b)/d)%6:mx==g?(b-r)/d+2:(r-g)/d+4;hh*=60;if(hh<0)hh+=360}return[hh,d?d/(1-Math.abs(2*l-1))*100:0,l*100]};
+const ncol=n=>{if(n._c)return n._c;let hsl,dev=0,ah,al,dp=0;const anchor=h=>{hsl=hexHsl(h);ah=hsl[0];al=hsl[2]};
+ if(SUBC[n.id])anchor(SUBC[n.id]);
+ else{const p=N[n.p];
+  if(!p||p.g!==n.g)anchor(COL[n.g]);
+  else{ncol(p);const sib=kids[p.id]||[],m=sib.length,i=Math.max(0,sib.indexOf(n.id));dp=p._cd+1;ah=p._ah;al=p._al;hsl=p._hsl.slice();dev=p._dev;
+   if(m>1){const st=Math.min(HUESTEP,HUEPOOL/m)*Math.pow(DECAY,p._cd);dev+=(i-(m-1)/2)*st;dev=MAXDEV*Math.tanh(dev/MAXDEV);hsl[0]=(ah+dev+360)%360;hsl[2]=Math.max(al-MAXL,Math.min(al+MAXL,hsl[2]+(i%2?5:-4)))}}}
+ n._hsl=hsl;n._cd=dp;n._ah=ah;n._al=al;n._dev=dev;return n._c='hsl('+hsl[0].toFixed(1)+','+hsl[1].toFixed(1)+'%,'+hsl[2].toFixed(1)+'%)'};
 // ===== LAYOUT =====
 const N={},kids={};
 DATA.split('\n').forEach(l=>{const[a,p,n,s,t,g]=l.split('|');N[a]={id:a,p,n,s,t:+t,g};(kids[p]=kids[p]||[]).push(a)});
@@ -1315,6 +1327,110 @@ Object.assign(kids,{v_insecta:['in_mono','in_dic'],in_mono:['in_arch'],in_dic:['
  in_para:['in_pso','in_cond'],in_cond:['in_hemi','in_thys'],in_holo:['in_hym','in_apar'],in_apar:['in_neurop','in_pano'],in_neurop:['in_coleo','in_neuropt'],in_coleo:['in_strep','in_cole'],
  in_neuropt:['in_raph','in_neur','in_mega'],in_pano:['in_amph','in_antl'],in_amph:['in_lep','in_trich'],in_antl:['in_dipt','in_mecop','in_sipho']});
 Object.assign(SUBC,{in_mono:'#ffb3c1',in_pal:'#7fd8ff',in_poly:'#ffc46b',in_para:'#b6e04a',in_hym:'#ffd23f',in_coleo:'#c49a6c',in_neuropt:'#9be7c4',in_lep:'#ff8fb8',in_antl:'#a0a8ff'});
+// ===== MOLLUSCS (after the supplied Mollusca and full Cephalopoda cladograms; unnamed clades are labelled by their members; all dates are approximate) =====
+// Mollusca > Variopoda (Scaphopoda, Caudofoveata, Cephalopoda, Solenogastres) + Dorsochoncha (Bivalvia, Gastropoda, Serialia > Monoplacophora + Polyplacophora).
+// id|parent|common name|scientific name|appeared|extinct (millions of years ago; blank = still alive)
+`mo_vario|moll|Variopoda|Variopoda|525|
+mo_scaph|mo_vario|Tusk shells|Scaphopoda|500|
+mo_caudo|mo_vario|Worm molluscs (caudofoveates)|Caudofoveata|500|
+mo_ceph|mo_vario|Cephalopods|Cephalopoda|500|
+mo_soleno|mo_vario|Worm molluscs (solenogasters)|Solenogastres|500|
+mo_dorso|moll|Dorsochoncha|Dorsochoncha|525|
+mo_bival|mo_dorso|Bivalves|Bivalvia|515|
+mo_gastro|mo_dorso|Snails and slugs|Gastropoda|515|
+mo_serial|mo_dorso|Serialia|Serialia|520|
+mo_mono|mo_serial|Monoplacophorans|Monoplacophora|520|
+mo_poly|mo_serial|Chitons|Polyplacophora|500|
+mo_naut|mo_ceph|Nautiloids|Nautiloidea|490|
+mo_nautilida|mo_naut|Nautiluses|Nautilida|290|
+mo_nautilus|mo_nautilida|Nautilus|Nautilus|30|
+mo_coleo|mo_ceph|Coleoids|Coleoidea|420|
+mo_octopodi|mo_coleo|Octopus relatives|Octopodiformes|300|
+mo_vampy|mo_octopodi|Vampire squid|Vampyroteuthidae|165|
+mo_octopoda|mo_octopodi|Octopuses|Octopoda|165|
+mo_deca|mo_coleo|Squid, cuttlefish and kin|Decapodiformes|340|
+mo_belem|mo_deca|Belemnites (extinct)|Belemnoidea|330|66
+mo_cranch|mo_deca|Glass squid (group A)|Cranchiinae|100|
+mo_g1|mo_deca|Cycloteuthid squid and kin|Cycloteuthidae + relatives|300|
+mo_cyclo|mo_g1|Cycloteuthid squid|Cycloteuthidae|100|
+mo_g2|mo_g1|Glacial squid and kin|Psychroteuthidae + relatives|280|
+mo_psychro|mo_g2|Glacial squid|Psychroteuthidae|100|
+mo_g3|mo_g2|Core decapodiform squid|Unnamed clade|260|
+mo_gC|mo_g3|Open-ocean and bobtail squid|Unnamed clade|250|
+mo_gC1|mo_gC|Hooked, flying and bobtail squid group|Unnamed clade|230|
+mo_gU|mo_gC1|Hooked, giant and firefly squid group|Unnamed clade|215|
+mo_gOT|mo_gU|Hooked squid and glass squid B|Onychoteuthidae + Taoniinae|180|
+mo_onycho|mo_gOT|Hooked squid|Onychoteuthidae|100|
+mo_taon|mo_gOT|Glass squid (group B)|Taoniinae|100|
+mo_gJ|mo_gU|Giant, scaled and firefly squid group|Unnamed clade|200|
+mo_gJA|mo_gJ|Giant squid and scaled squid|Architeuthidae + relatives|190|
+mo_gLO|mo_gJA|Scaled squid and octopus squid|Lepidoteuthidae + Octopoteuthidae|150|
+mo_lepido|mo_gLO|Grimaldi scaled squid|Lepidoteuthidae|100|
+mo_octopot|mo_gLO|Octopus squid|Octopoteuthidae|100|
+mo_gJB|mo_gJ|Firefly and fire squid group|Unnamed clade|180|
+mo_gAL|mo_gJB|Sharpear enope and firefly squid|Ancistrocheiridae + Lycoteuthidae|150|
+mo_ancis|mo_gAL|Sharpear enope squid|Ancistrocheiridae|100|
+mo_lyco|mo_gAL|Firefly squid|Lycoteuthidae|100|
+mo_pyro|mo_gJB|Fire squid|Pyroteuthidae|100|
+mo_bathyt|mo_gU|Bathyteuthid squid|Bathyteuthidae|120|
+mo_gL|mo_gC1|Flying, armhook and bobtail squid group|Unnamed clade|210|
+mo_gL1|mo_gL|Flying, armhook and whip-lash squid|Unnamed clade|190|
+mo_gOP|mo_gL1|Flying squid and armhook squid|Ommastrephidae + relatives|170|
+mo_omma|mo_gOP|Flying squid|Ommastrephidae|100|
+mo_gPG|mo_gOP|Pholidoteuthid and armhook squid|Pholidoteuthidae + Gonatidae|150|
+mo_pholi|mo_gPG|Pholidoteuthid squid|Pholidoteuthidae|100|
+mo_gona|mo_gPG|Armhook squid|Gonatidae|100|
+mo_chiro|mo_gL1|Whip-lash squid (a)|Chiroteuthidae|100|
+mo_gL2|mo_gL|Bobtail, pyjama and diamond squid group|Unnamed clade|185|
+mo_gM1|mo_gL2|Bobtail, pyjama and comb-fin squid|Unnamed clade|170|
+mo_gSS|mo_gM1|Bobtail and pyjama squid|Sepiolida + Sepiadariidae|160|
+mo_sepiol|mo_gSS|Bobtail squid|Sepiolida|150|
+mo_sepiad|mo_gSS|Pyjama and bottletail squid|Sepiadariidae|100|
+mo_chteno|mo_gM1|Comb-fin squid|Chtenopterygidae|100|
+mo_gM2|mo_gL2|Diamond and enope squid|Thysanoteuthidae + Enoploteuthidae|160|
+mo_thysa|mo_gM2|Diamond squid|Thysanoteuthidae|100|
+mo_enop|mo_gM2|Enope squid|Enoploteuthidae|100|
+mo_gC2|mo_gC|Whip-lash, cock-eyed and bigfin squid group|Unnamed clade|200|
+mo_brachio|mo_gC2|Brachioteuthid squid|Brachioteuthidae|100|
+mo_gC2b|mo_gC2|Cock-eyed, bush-club and bigfin squid group|Unnamed clade|180|
+mo_gNH|mo_gC2b|Neoteuthid and cock-eyed squid|Neoteuthidae + Histioteuthidae|150|
+mo_neo|mo_gNH|Neoteuthid squid|Neoteuthidae|100|
+mo_histio|mo_gNH|Cock-eyed squid|Histioteuthidae|100|
+mo_gBM|mo_gC2b|Bush-club, whip-lash and bigfin squid|Batoteuthidae + relatives|170|
+mo_bato|mo_gBM|Bush-club squid|Batoteuthidae|100|
+mo_gMM|mo_gBM|Whip-lash squid (b), Joubin's squid and bigfin squid|Mastigoteuthidae + relatives|150|
+mo_masti|mo_gMM|Whip-lash squid (b)|Mastigoteuthidae|100|
+mo_gJM|mo_gMM|Joubin's squid and bigfin squid|Joubiniteuthidae + Magnapinnidae|120|
+mo_joub|mo_gJM|Joubin's squid|Joubiniteuthidae|100|
+mo_magna|mo_gJM|Bigfin squid|Magnapinnidae|100|
+mo_gD|mo_g3|Ram's horn squid, cuttlefish and kin|Spirulida + relatives|240|
+mo_spirul|mo_gD|Ram's horn squid|Spirulida|150|
+mo_gD2|mo_gD|Neritic squid, cuttlefish and pygmy squid|Unnamed clade|220|
+mo_gD3|mo_gD2|Neritic squid and cuttlefish|Myopsida + Sepiidae|200|
+mo_myops|mo_gD3|Neritic squid|Myopsida|150|
+mo_loli|mo_myops|Inshore squid|Loliginidae|100|
+mo_sepiida|mo_gD3|Cuttlefish|Sepiidae|150|
+mo_idiosep|mo_gD2|Pygmy squid|Idiosepiidae|100|`.split('\n').forEach(l=>{const[a,p,n,s,t,e]=l.split('|');N[a]={id:a,p,n,s,t:+t,g:'I'};if(e)EX6[a]=+e;(kids[p]=kids[p]||[]).push(a)});
+// the three mollusc families already in the tree move down to where they belong
+[['fhlc','mo_gastro'],['foct','mo_octopoda'],['farc','mo_gJA']].forEach(([a,p])=>{const o=N[a].p;kids[o]=kids[o].filter(c=>c!=a);N[a].p=p;(kids[p]=kids[p]||[]).push(a)});
+Object.assign(kids,{moll:['mo_vario','mo_dorso'],mo_vario:['mo_scaph','mo_caudo','mo_ceph','mo_soleno'],mo_dorso:['mo_bival','mo_gastro','mo_serial'],mo_serial:['mo_mono','mo_poly'],
+ mo_ceph:['mo_naut','mo_coleo'],mo_naut:['mo_nautilida'],mo_coleo:['mo_octopodi','mo_deca'],mo_octopodi:['mo_vampy','mo_octopoda'],
+ mo_gJA:['farc','mo_gLO']}); // giant squid (Architeuthidae) first; every other clade keeps the order of the data lines
+Object.assign(SUBC,{mo_vario:'#c79bff',mo_dorso:'#8fa8ff',mo_ceph:'#ff9d6b',mo_naut:'#e6c8ff',mo_octopodi:'#ff7a59',mo_deca:'#ffc46b',mo_gD:'#ff9a76',mo_gC2:'#ffdc7a'});
+// ===== extra anchors: each of these groups (and everything below it) gets its own colour family. Edit freely. =====
+Object.assign(SUBC,{
+ // cats (lineage colours follow the standard Felidae diagram)
+ ffel:'#c4b8a4',ctpan:'#ff4d4d',ctcrl:'#25e6e6',ctleo:'#3ddc4a',ctbyl:'#5a7bff',ctlyn:'#ffe033',ctpul:'#ff9a2e',ctlcl:'#b28dff',ctfls:'#e85cd6',ctmac:'#9aa3a8',
+ // other carnivorans
+ cn_can:'#ff8a3d',fcns:'#ffa94d',cdvlp:'#ff6b3d',cdcer:'#ffc233',cduro:'#e8934a',cn_amph:'#a8743f',cn_urso:'#a9744f',cn_pinn:'#4fc3f7',cn_mustl:'#c9a86a',cn_proc:'#9aa0aa',cn_meph:'#7f8fa0',cn_ail:'#e0604f',
+ // even-toed and odd-toed ungulates, whales
+ ar_tyl:'#e0b87a',ar_sui:'#e8909c',ar_pec:'#b9895a',ar_hip:'#7a9db0',ar_tra:'#d4a373',perisso:'#d9d27a',fequ:'#e8e6a0',pe_tap:'#8fb08a',pe_rhi:'#a8a8b0',wh_myst:'#35b6d6',wh_odon:'#5a9bff',
+ // primates
+ simi:'#ff6fd0',nwm:'#ff8ad8',homd:'#ff5a9e',lemf:'#e6c8ff',hapl:'#ff9ad0',tarf:'#d6a0ff',
+ // birds
+ v_mirandornithes:'#ff8fc0',v_columbaves:'#c7a0ff',v_gruae:'#7fb8ff',v_strisores:'#ffa07a',v_phaethoquornithes:'#5fd3e8',v_telluraves:'#ff5d73',v_afroaves:'#ff8c42',v_australaves:'#ff3d7f',v_coraciimorphae:'#ffb347',
+ // dinosaurs
+ ftyr:'#ff6a3d',d_mani:'#f2c14e',fste:'#6fcf97',gank:'#b8c0ff',ghad:'#7fd1a8',gpac:'#e08fd0',fcer:'#9be15d',d_mega:'#ff9f7a',d_cera:'#ffb86b',sauro:'#ff9f1c',gdip:'#ffb347'});
 const MAXT=3800,CW=195,CH=60,R0=300,RR=7500;
 // Deep time (older than ~1.5 billion years) is squeezed by CMP so the middle of the tree isn't mostly empty space.
 // Raise CMP toward 1 for more space in the middle, lower it for less.
@@ -1354,6 +1470,7 @@ function pick(n,r){const g=n.g,i=n.sid||n.id,o=a=>a[Math.floor(r()*a.length)];
  if(g=='B')return o(['rod','coccus','spirillum','rod']);if(g=='A')return'archaeon';if(g=='L')return'proto';
  if(g=='E')return o(['amoeba','diatom','parameci','radio','foram']);if(g=='P')return o(['leaf','frond','leaf','horsetail']);
  if(g=='F')return o(['mush','hyphae']);
+ if(g=='I'){for(let m=n;m;m=N[m.p])if(m.id=='mo_ceph')return'ceph'}
  if(g=='I')return ART.includes(i)?'trilo':SHL.includes(i)?'foram':i=='star'?'star':'worm';
  if(g=='C'||g=='S')return'fish';if(g=='AM'||g=='R')return'tetra';if(g=='V')return'feather';return'skull'}
 function buildLeaves(){LEAVES.length=0;ALL.forEach(n=>{const q=hash(n.id),r=rng(q+5),s0=480+r()*440,a0=r()*6.283,rot=r()*6.283,dk=dinoKind(n),r2=rng(q+13),d0=dk?140+r()*320:140;let done=0;
@@ -1361,7 +1478,16 @@ function buildLeaves(){LEAVES.length=0;ALL.forEach(n=>{const q=hash(n.id),r=rng(
   for(let d=d0;d<mx&&!done;d+=110)for(let j=0;j<14&&!done;j++){const a=a0+j*.4488,x=n.x+Math.cos(a)*d,y=n.y+Math.sin(a)*d;
    if(LEAVES.every(o=>Math.hypot(o.x-x,o.y-y)>.52*(o.s+s)+30)){LEAVES.push(dk?{x,y,r:(r2()-.5)*.9,s,q,t:'D:'+dk,fl:r2()<.5?-1:1}:{x,y,r:rot,s,q,t:pick(n,rng(q))});done=1}}
   if(done)break}})}
-const MINB=44; // side view: smallest box width (px) a node may switch from icon to box at
+const SCIW_STEP=1.16,SCIW_STEPS=4; // zoom: one mouse-wheel notch is about x1.16; boxes show only the common name for the first SCIW_STEPS notches after they appear, then the scientific name too
+const MINB=44,SCIW=MINB*Math.pow(SCIW_STEP,SCIW_STEPS),sciOn=()=>CW*k>=SCIW;
+// Common-name layout. While only the common name shows (before SCIW) it is 3px larger, and a name too long for the box wraps onto two rows (split at a space) instead of shrinking; once the scientific name appears it goes back to normal.
+function nameFit(n,h,mw){const t=n.n,so=sciOn(),m=(f,s)=>{ctx.font='bold '+f+'px Georgia';return ctx.measureText(s).width};
+ let f=h*.33+(so?0:3);const dy=so?-.14*h:0,w1=m(f,t);
+ if(w1<=mw)return{lines:[t],f,dy};
+ if(!so){const sp=[];for(let i=0;i<t.length;i++)if(t[i]==' ')sp.push(i);
+  if(sp.length){let best=null;sp.forEach(i=>{const a=t.slice(0,i),b=t.slice(i+1),w=Math.max(m(f,a),m(f,b));if(!best||w<best.w)best={a,b,w}});
+   let f2=Math.min(f,h*.4);const w2=Math.max(m(f2,best.a),m(f2,best.b));if(w2>mw)f2*=mw/w2;return{lines:[best.a,best.b],f:f2,dy}}}
+ return{lines:[t],f:f*mw/w1,dy}} // side view: smallest box width (px) a node may switch from icon to box at
 let TREE=true,TOP=false,BOX={x0:-1,x1:1,y0:-1,y1:1};
 // Three views: circle (TREE=false), side view (TREE, time runs left to right with a timeline bar along the top),
 // top-down view (TREE+TOP, tree hangs downward by depth, no time scale).
@@ -1607,6 +1733,7 @@ const arcp=(x,y,q)=>{ctx.moveTo(x+q,y);ctx.arc(x,y,q,0,7)},ln=(a,b,c,d)=>{ctx.mo
  hyphae:r=>{const br=(x,y,a,l,d)=>{const nx=x+Math.cos(a)*l,ny=y+Math.sin(a)*l;ln(x,y,nx,ny);if(d){br(nx,ny,a+.5*(r()-.2),l*.78,d-1);br(nx,ny,a-.6*r(),l*.78,d-1)}};br(-.45,0,0,.2,5)},
  trilo:r=>{ell(0,0,.45,.22);ln(-.3,-.07,.4,-.07);ln(-.3,.07,.4,.07);for(let i=0;i<12;i++){const x=-.28+i*.055,h=hh(x,.22);ln(x,-h,x,h)}arcp(-.36,-.08,.03);arcp(-.36,.08,.03)},
  star:r=>{for(let i=0;i<=10;i++){const q=i%2?.16:.46,a=i*.6283-1.57;ctx[i?'lineTo':'moveTo'](Math.cos(a)*q,Math.sin(a)*q)}for(let i=0;i<5;i++){const a=i*1.2566-1.57;ln(0,0,Math.cos(a)*.4,Math.sin(a)*.4)}},
+ ceph:r=>{ell(-.18,0,.3,.13);ln(-.48,0,-.3,-.2);ln(-.3,-.2,-.12,-.13);ln(-.48,0,-.3,.2);ln(-.3,.2,-.12,.13);arcp(.16,-.03,.04);for(let i=-3;i<=3;i++){ln(.14,i*.025,.4,i*.07);}ln(.14,-.02,.5,-.03);ln(.14,.02,.5,.03)},
  worm:r=>{ell(0,0,.42,.2);ln(-.42,0,.42,0);for(let i=0;i<11;i++){const x=-.36+i*.072,h=hh(x,.2);ln(x,0,x+.04,-h);ln(x,0,x+.04,h)}},
  fish:r=>{ell(-.38,0,.12,.1,24);arcp(-.42,-.02,.025);ln(-.26,0,.35,0);for(let i=0;i<10;i++){const x=-.2+i*.05,h=.12-.008*i;ln(x,0,x+.03,-h);ln(x,0,x+.03,h)}ln(.35,0,.5,-.13);ln(.35,0,.5,.13);ln(.5,-.13,.5,.13);for(let i=0;i<6;i++)ln(-.1+i*.05,-.1,-.06+i*.05,-.2+i*.02)},
  tetra:r=>{ell(-.42,0,.1,.07,20);ln(-.32,0,.3,0);for(let i=0;i<8;i++){const x=-.22+i*.05;ln(x,-.1,x,.1)}wave(.3,0,12,.017,.03,.7);for(const x of[-.2,.15]){for(const s of[-1,1]){ln(x,s*.1,x+.04,s*.2);ln(x+.04,s*.2,x-.03,s*.32)}}},
@@ -1831,6 +1958,68 @@ Object.assign(DS,{
 Object.assign(EY,{lizard:[0.88, -0.15, 0.045],snake:[0.77, -0.62, 0.049],mosasaur:[0.56, -0.11, 0.043],champso:[0.52, -0.12, 0.037],protoro:[0.9, -0.37, 0.029],tanystr:[0.93, -0.19, 0.021],nothos:[0.77, -0.19, 0.028],plesio:[0.89, -0.62, 0.032],pliosaur:[0.54, -0.16, 0.043],placod:[0.87, -0.11, 0.046],turtle:[0.89, -0.26, 0.044],seaturtle:[0.85, -0.24, 0.054],azendo:[0.87, -0.44, 0.035],rhynch:[0.72, -0.32, 0.053],bristle:[0.63, -0.01, 0.045],silverf:[0.58, -0.06, 0.042],dragonf:[0.84, 0.05, 0.06],mayfly:[0.93, 0.23, 0.051],wingins:[0.59, 0.05, 0.063],earwig:[0.55, -0.03, 0.046],stonefly:[0.56, -0.03, 0.036],grassh:[0.4, -0.02, 0.053],icecrawl:[0.54, -0.06, 0.048],stick:[0.54, -0.11, 0.03],embia:[0.62, -0.06, 0.045],roach:[0.35, 0.0, 0.045],mantis:[0.88, -0.33, 0.056],louse:[0.35, -0.07, 0.051],bug:[0.43, -0.13, 0.046],thrip:[0.6, 0.06, 0.047],beetle:[0.49, -0.1, 0.052],lacew:[0.5, 0.13, 0.051],snakefly:[0.92, -0.18, 0.037],fly:[0.84, 0.08, 0.084],scorpfly:[0.5, 0.07, 0.051],flea:[0.86, -0.14, 0.063]});
 Object.assign(CK,{'sa_lepm': 'lizard', 'fela': 'snake', 'msau': 'mosasaur', 'sa_chor': 'champso', 'sa_arch': 'protoro', 'sa_sauro': 'nothos', 'sa_sino': 'placod', 'sa_placod': 'placod', 'sa_eosa': 'nothos', 'ples': 'plesio', 'xlio': 'pliosaur', 'xkron': 'pliosaur', 'sa_pante': 'turtle', 'fcho': 'seaturtle', 'sa_tanys': 'tanystr', 'sa_croc': 'protoro', 'sa_allo': 'azendo', 'sa_rhyn': 'rhynch', 'sa_axf': 'croc', 'sa_teyu': 'croc', 'in_mono': 'bristle', 'in_dic': 'silverf', 'in_pter': 'wingins', 'in_pal': 'dragonf', 'in_eph': 'mayfly', 'in_neo': 'wingins', 'in_poly': 'wingins', 'in_zor': 'louse', 'in_derm': 'earwig', 'in_plec': 'stonefly', 'in_orth': 'grassh', 'in_noto': 'icecrawl', 'in_phas': 'stick', 'in_emb': 'embia', 'in_dict': 'roach', 'in_mtd': 'mantis', 'in_eum': 'wingins', 'in_para': 'bug', 'in_pso': 'louse', 'in_thys': 'thrip', 'in_holo': 'wingins', 'in_hym': 'beeico', 'in_apar': 'wingins', 'in_neurop': 'lacew', 'in_coleo': 'beetle', 'in_strep': 'wingins', 'in_raph': 'snakefly', 'in_pano': 'fly', 'in_amph': 'bfly', 'in_trich': 'lacew', 'in_mecop': 'scorpfly', 'in_sipho': 'flea'});
 
+// cat icons (all face right). Felidae default to the plain cat; big cats, lynxes/caracals, the cheetah and the saber-toothed cats get their own shape.
+Object.assign(DS,{
+ cat:'-.97,-.62 -.98,-.35 -.9,-.1 -.8,.1 -.62,.3 -.55,.72 -.36,.72 -.34,.34 -.2,.24 .15,.24 .3,.3 .34,.72 .5,.72 .5,.24 .62,.12 .76,.1 .9,.04 .94,-.06 .82,-.2 .68,-.32 .66,-.52 .58,-.38 .5,-.5 .44,-.34 .3,-.2 0,-.14 -.5,-.14 -.72,-.14 -.78,-.3 -.82,-.55 -.88,-.68',
+ bigcat:'-.84,-.05 -.7,-.2 -.4,-.26 -.05,-.24 .25,-.28 .4,-.4 .46,-.52 .54,-.42 .62,-.44 .68,-.34 .84,-.26 .96,-.08 .9,.08 .74,.14 .62,.2 .56,.34 .56,.78 .36,.78 .32,.4 .1,.34 -.2,.34 -.3,.45 -.32,.78 -.56,.78 -.6,.4 -.7,.3 -.8,.26 -.98,.14 -.99,.04 -.82,.1',
+ sabre:'-.84,-.05 -.7,-.2 -.4,-.26 -.05,-.24 .25,-.28 .4,-.4 .46,-.52 .54,-.42 .62,-.44 .68,-.34 .84,-.26 .96,-.08 .9,.08 .86,.44 .8,.12 .74,.14 .62,.2 .56,.34 .56,.78 .36,.78 .32,.4 .1,.34 -.2,.34 -.3,.45 -.32,.78 -.56,.78 -.6,.4 -.7,.3 -.8,.26 -.9,.22 -.94,.12 -.82,.1',
+ cheetah:'-.98,-.3 -.9,-.34 -.74,-.16 -.5,-.18 -.2,-.12 0,-.14 .2,-.18 .4,-.2 .5,-.3 .56,-.42 .6,-.3 .66,-.32 .72,-.42 .74,-.28 .86,-.22 .94,-.1 .9,0 .76,.02 .62,.06 .52,.14 .56,.52 .66,.8 .5,.8 .38,.5 .28,.28 .1,.24 -.1,.26 -.28,.3 -.4,.5 -.42,.8 -.6,.8 -.58,.45 -.64,.2 -.76,.04 -.98,-.2',
+ lynx:'-.7,.02 -.76,-.16 -.62,-.22 -.4,-.26 -.1,-.26 .2,-.28 .34,-.38 .38,-.62 .46,-.46 .56,-.46 .64,-.72 .68,-.4 .84,-.3 .94,-.12 .9,.04 .8,.12 .72,.22 .6,.26 .56,.4 .56,.8 .38,.8 .34,.42 .1,.34 -.15,.36 -.28,.48 -.3,.8 -.5,.8 -.54,.36 -.64,.2'});
+Object.assign(EY,{cat:[.76,-.12,.05],bigcat:[.72,-.12,.05],sabre:[.72,-.12,.05],cheetah:[.72,-.12,.045],lynx:[.76,-.14,.05]});
+Object.assign(CK,{ffel:'cat',ctpro:'cat',ctpsl:'cat',ctmac:'sabre',ctpan:'bigcat',ctneo:'bigcat',ctpnt:'bigcat',ctcar:'lynx',ctaur:'cat',ctlyn:'lynx',ctchc:'cheetah'});
+// mollusc icons (all face right)
+Object.assign(DS,{
+ tusk:'-.9,.4 -.7,.15 -.4,-.1 -.1,-.3 .2,-.45 .55,-.5 .9,-.4 .85,-.3 .55,-.32 .25,-.22 -.05,-.05 -.35,.2 -.6,.4 -.8,.55',
+ bival:'-.7,.5 -.82,.1 -.7,-.2 -.45,-.5 -.15,-.68 .15,-.68 .45,-.5 .7,-.2 .82,.1 .7,.5 .15,.35 -.15,.35',
+ snail:'-.95,.55 -.9,.42 -.6,.4 -.62,0 -.45,-.35 -.15,-.58 .2,-.5 .38,-.2 .42,.2 .5,.25 .68,.1 .66,-.15 .62,-.4 .7,-.42 .76,-.12 .8,-.1 .86,-.38 .94,-.36 .88,-.02 .95,.2 .9,.45 .75,.55',
+ limpet:'-.8,.4 -.75,.1 -.5,-.25 -.1,-.5 .3,-.4 .6,-.1 .8,.2 .85,.4 .4,.5 -.4,.5',
+ chiton:'-.85,.3 -.8,0 -.55,-.25 -.2,-.35 .2,-.35 .55,-.25 .8,0 .85,.3 .6,.42 .2,.45 -.2,.45 -.6,.42',
+ nautilus:'-.8,.1 -.75,-.25 -.5,-.5 -.15,-.6 .15,-.5 .3,-.3 .35,-.1 .6,-.2 .9,-.15 .9,-.05 .65,0 .95,.1 .9,.2 .6,.15 .85,.3 .8,.4 .45,.3 .25,.35 -.1,.5 -.5,.45 -.75,.3',
+ octop:'-.3,-.55 .05,-.65 .4,-.5 .5,-.2 .45,.1 .6,.45 .85,.6 .78,.7 .5,.62 .3,.42 .3,.7 .35,.85 .22,.85 .1,.6 .05,.85 -.1,.88 -.12,.6 -.25,.8 -.4,.78 -.32,.5 -.55,.7 -.7,.6 -.5,.3 -.55,0 -.5,-.35',
+ squid:'-.95,-.05 -.75,-.2 -.65,-.42 -.5,-.15 -.1,-.18 .25,-.12 .45,-.06 .6,-.04 .95,-.1 .62,0 .95,.05 .6,.08 .9,.2 .5,.14 .3,.2 -.05,.22 -.5,.18 -.65,.4 -.75,.18',
+ cuttle:'-.85,0 -.7,-.2 -.4,-.3 0,-.32 .35,-.25 .55,-.12 .85,-.1 .6,0 .9,.08 .55,.12 .35,.25 0,.32 -.4,.3 -.7,.2',
+ belem:'-1,0 -.6,-.1 -.2,-.2 .1,-.18 .3,-.12 .6,-.18 .95,-.1 .62,0 .95,.06 .6,.08 .9,.2 .5,.13 .3,.18 -.2,.22 -.6,.12',
+ vampy:'-.7,.1 -.65,-.3 -.35,-.55 0,-.58 .3,-.4 .35,-.1 .75,.05 .85,.45 .5,.35 .45,.55 .2,.4 0,.55 -.2,.4 -.5,.5 -.55,.3'});
+Object.assign(EY,{tusk:[.75,-.4,.05],bival:[0,-.1,.09],snail:[.78,-.15,.05],limpet:[.1,0,.07],chiton:[.35,-.05,.06],nautilus:[.55,-.1,.05],octop:[.18,-.2,.09],squid:[.32,-.02,.05],cuttle:[.5,-.05,.05],belem:[.3,0,.05],vampy:[.1,-.2,.08]});
+Object.assign(CK,{moll:'snail',mo_vario:'octop',mo_dorso:'bival',mo_scaph:'tusk',mo_caudo:'wormico',mo_soleno:'wormico',mo_ceph:'octop',mo_naut:'nautilus',mo_nautilida:'nautilus',mo_coleo:'squid',mo_octopodi:'octop',mo_vampy:'vampy',mo_octopoda:'octop',
+ mo_deca:'squid',mo_belem:'belem',mo_spirul:'squid',mo_sepiida:'cuttle',mo_sepiol:'cuttle',mo_idiosep:'squid',mo_myops:'squid',mo_bival:'bival',mo_gastro:'snail',mo_serial:'chiton',mo_mono:'limpet',mo_poly:'chiton'});
+// ---- generated cephalopod silhouettes (all face right): mantle + fins + head + arm spikes + optional tentacle/club ----
+const SQK={
+ sq:{m:.1,w:.16,pw:.7,fs:.55,fe:1,fh:.1,hl:.12,hh:.09,al:.5,sp:1.4,tl:.7},
+ glass:{m:-.15,w:.3,pw:.45,nk:.4,fs:0,fe:.3,fh:.05,hl:.14,hh:.14,al:.6,sp:1.2,tl:.9},
+ glass2:{m:-.05,w:.22,pw:.5,nk:.35,fs:0,fe:.4,fh:.06,hl:.12,hh:.11,al:.7,sp:1.3,tl:.95},
+ giant:{m:.05,w:.13,pw:.8,fs:.72,fe:1,fh:.1,hl:.14,hh:.08,al:.45,sp:1.5,tl:.78,cl:1},
+ flying:{m:.2,w:.14,pw:.8,fs:.4,fe:1,fh:.15,hl:.1,hh:.07,al:.4,sp:1.3,tl:.5},
+ arrow:{m:.15,w:.12,pw:.9,fs:.5,fe:1,fh:.2,fp:.3,hl:.1,hh:.07,al:.45,sp:1.3,tl:.6},
+ hooked:{m:.05,w:.1,pw:.9,fs:.55,fe:1,fh:.13,hl:.1,hh:.06,al:.4,sp:1.4,tl:.78},
+ torp:{m:.1,w:.13,pw:.85,fs:.4,fe:1,fh:.1,fp:.5,hl:.1,hh:.08,al:.4,sp:1.3,tl:.6},
+ diamond:{m:.1,w:.1,pw:.7,fs:.02,fe:.98,fh:.27,fp:.5,hl:.1,hh:.08,al:.4,sp:1.3,tl:0},
+ bobtail:{m:-.1,w:.3,pw:.35,nk:.3,fs:.35,fe:.7,fh:.12,ft:'r',hl:.14,hh:.14,al:.7,sp:1,tl:0},
+ pyjama:{m:-.05,w:.31,pw:.3,fs:.15,fe:.95,fh:.07,ft:'r',hl:.16,hh:.16,al:.6,sp:1,tl:0},
+ pygmy:{m:.1,w:.1,pw:.5,fs:.2,fe:.9,fh:.06,ft:'r',hl:.12,hh:.08,al:.6,sp:1.2,tl:0},
+ ram:{m:-.05,w:.25,pw:.4,nk:.2,fs:.1,fe:.55,fh:.06,ft:'r',hl:.14,hh:.15,al:.7,sp:1.1,tl:0},
+ whip:{m:0,w:.06,pw:.6,fs:.2,fe:.6,fh:.05,ft:'r',hl:.1,hh:.05,al:.45,sp:1.5,tl:.88},
+ whip2:{m:.05,w:.07,pw:.7,fs:.3,fe:1,fh:.08,hl:.1,hh:.05,al:.4,sp:1.5,tl:.85},
+ bigfin:{m:-.45,w:.06,pw:.7,fs:0,fe:.9,fh:.17,ft:'r',hl:.08,hh:.05,al:1.3,sp:1.1,tl:1.38},
+ histio:{m:-.05,w:.22,pw:.5,nk:.35,fs:.1,fe:.8,fh:.06,ft:'r',hl:.14,hh:.17,al:.7,sp:1.7,tl:0},
+ scaled:{m:.1,w:.14,pw:.7,fs:.75,fe:1,fh:.12,hl:.12,hh:.09,al:.55,sp:1.4,tl:0},
+ octosq:{m:.1,w:.12,pw:.6,fs:.7,fe:1,fh:.1,hl:.12,hh:.1,al:.65,sp:1.4,tl:0},
+ stubby:{m:-.1,w:.22,pw:.5,nk:.3,fs:.5,fe:1,fh:.08,hl:.14,hh:.13,al:.6,sp:1.3,tl:0}
+};
+function sqPoly(o){
+ const T=[],n=16,X0=o.m+o.hl,f=v=>+v.toFixed(3);
+ for(let i=0;i<=n;i++){const t=i/n;let hw=o.w*Math.pow(t,o.pw)*(1-(o.nk==null?.25:o.nk)*Math.pow(t,6));
+  if(o.fh){const s=(t-o.fs)/(o.fe-o.fs);if(s>0&&s<1){const p=o.fp||.35;hw+=o.fh*(o.ft=='r'?Math.sin(Math.PI*s):(s<p?s/p:(1-s)/(1-p)))}}
+  T.push([-1+(o.m+1)*t,-hw])}
+ T.push([o.m+o.hl*.35,-o.hh*1.05],[X0,-o.hh]);
+ const A=o.al,S=o.sp,H=o.hh;
+ T.push([X0+A*.12,-H*1.05],[X0+A*.7,-H*S],[X0+A*.52,-H*S*.5],[X0+A*.86,-H*S*.62],[X0+A*.66,-H*S*.24],[X0+A,-H*S*.3]);
+ if(o.tl){T.push([X0+A*.7,-.05]);if(o.cl)T.push([X0+o.tl-.2,-.03],[X0+o.tl-.14,-.075],[X0+o.tl,-.07]);else T.push([X0+o.tl,-.025])}
+ else T.push([X0+A*1.03,-.03]);
+ return T.concat(T.slice().reverse().map(p=>[p[0],-p[1]])).map(p=>f(p[0])+','+f(p[1])).join(' ');
+}
+Object.keys(SQK).forEach(k=>{const o=SQK[k];DS['sq_'+k]=sqPoly(o);EY['sq_'+k]=[+(o.m+o.hl*.45).toFixed(3),+(-o.hh*.35).toFixed(3),o.er||.05]});
+Object.assign(CK,{mo_nautilus:'nautilus',mo_cranch:'sq_glass',mo_cyclo:'sq_sq',mo_psychro:'sq_torp',mo_onycho:'sq_hooked',mo_taon:'sq_glass2',farc:'sq_giant',mo_lepido:'sq_scaled',mo_octopot:'sq_octosq',mo_ancis:'sq_sq',mo_lyco:'sq_sq',mo_pyro:'sq_sq',mo_bathyt:'sq_stubby',mo_omma:'sq_flying',mo_pholi:'sq_torp',mo_gona:'sq_arrow',mo_chiro:'sq_whip',mo_sepiol:'sq_bobtail',mo_sepiad:'sq_pyjama',mo_chteno:'sq_whip',mo_thysa:'sq_diamond',mo_enop:'sq_hooked',mo_brachio:'sq_whip2',mo_neo:'sq_stubby',mo_histio:'sq_histio',mo_bato:'sq_whip2',mo_masti:'sq_whip2',mo_joub:'sq_whip',mo_magna:'sq_bigfin',mo_spirul:'sq_ram',mo_myops:'sq_torp',mo_loli:'sq_torp',mo_sepiida:'cuttle',mo_idiosep:'sq_pygmy',mo_g1:'sq_sq',mo_g2:'sq_torp',mo_g3:'sq_sq',mo_gC:'sq_flying',mo_gC1:'sq_flying',mo_gU:'sq_hooked',mo_gOT:'sq_hooked',mo_gJ:'sq_giant',mo_gJA:'sq_giant',mo_gLO:'sq_scaled',mo_gJB:'sq_sq',mo_gAL:'sq_sq',mo_gL:'sq_flying',mo_gL1:'sq_flying',mo_gOP:'sq_flying',mo_gPG:'sq_arrow',mo_gL2:'sq_bobtail',mo_gM1:'sq_bobtail',mo_gSS:'sq_bobtail',mo_gM2:'sq_diamond',mo_gC2:'sq_whip2',mo_gC2b:'sq_whip2',mo_gNH:'sq_histio',mo_gBM:'sq_whip2',mo_gMM:'sq_whip2',mo_gJM:'sq_bigfin',mo_gD:'sq_ram',mo_gD2:'cuttle',mo_gD3:'sq_torp'});
 // Zoomed-out icons are centred on their box/line position by the middle of their outline, so a line or corner passes through the icon.
 const BBC={};function bbc(kind){if(!BBC[kind]){let a=1e9,b=-1e9,c=1e9,d=-1e9;DS[kind].split(' ').forEach(p=>{const[x,y]=p.split(',').map(Number);a=Math.min(a,x);b=Math.max(b,x);c=Math.min(c,y);d=Math.max(d,y)});BBC[kind]=[(a+b)/2,(c+d)/2]}return BBC[kind]}
 function icon(n,cx,cy,sz){const dk=dinoKind(n);if(dk)return dinoIcon(n,dk,cx,cy,sz);
@@ -1936,10 +2125,21 @@ function draw(){eyes=false;ctx.setTransform(dpr,0,0,dpr,0,0);
   icon(n,x0+w-h*.55,y,h*.34);
   if(sel&&sel.id==n.id&&sel.a!=sel.b){const L=label(n,sel.line);ctx.save();ctx.font=L.font;const at=i=>ctx.measureText(L.t.slice(0,i)).width,a=at(Math.min(sel.a,sel.b)),b=at(Math.max(sel.a,sel.b));ctx.fillStyle='rgba(79,180,255,.55)';ctx.fillRect(L.x+a,L.y-L.f*.6,b-a,L.f*1.2);ctx.restore()}
   const tx0=x0+h*.3,mw=w-h*1.3;
-  const fit=(t,px,st,col,y)=>{let f=px;ctx.font=st+' '+f+'px Georgia';const m=ctx.measureText(t).width;if(m>mw){f*=mw/m;ctx.font=st+' '+f+'px Georgia'}ctx.fillStyle=col;ctx.fillText(t,tx0,y)};
-  ctx.textBaseline='middle';fit(n.n,h*.33,'bold','#ffffff',y-h*.14);fit(n.s,h*.25,'italic','#c4f5dc',y+h*.19);
+  const fit=(t,px,st,col,y)=>{let f=px;ctx.font=st+' '+f+'px Georgia';const m=ctx.measureText(t).width;if(m>mw){f*=mw/m;ctx.font=st+' '+f+'px Georgia'}ctx.fillStyle=col;ctx.textAlign='center';ctx.fillText(t,tx0+mw/2,y);ctx.textAlign='start'}; // labels are centred between the box's left edge and the icon
+  ctx.textBaseline='middle';const so=sciOn(),nf=nameFit(n,h,mw);ctx.font='bold '+nf.f+'px Georgia';ctx.fillStyle='#ffffff';ctx.textAlign='center';nf.lines.forEach((t,i)=>ctx.fillText(t,tx0+mw/2,y+nf.dy+(i-(nf.lines.length-1)/2)*nf.f*1.1));ctx.textAlign='start';if(so)fit(n.s,h*.25,'italic','#c4f5dc',y+h*.19);
   if(hid(n)){const t='+'+DC[n.id],f=h*.24;ctx.font='bold '+f+'px Georgia';const tw=ctx.measureText(t).width+f*.9,px=x0+w-tw-h*.08;ctx.fillStyle=ncol(n);ctx.beginPath();ctx.roundRect(px,y0+h-f*.75,tw,f*1.5,f*.75);ctx.fill();ctx.fillStyle='#04120f';ctx.textAlign='center';ctx.fillText(t,px+tw/2,y0+h);ctx.textAlign='start'}});
- ctx.textBaseline='alphabetic'}
+ ctx.textBaseline='alphabetic';
+ // Connection dots (timeline view): a small ring sits exactly where a line meets a box edge, on the box it actually connects.
+ // Child box: left edge, where its line arrives. Parent box: right edge if its line leaves sideways, or top/bottom edge if the shared bar runs through it.
+ // Lines that simply pass underneath a box get no dot. Dots only appear on drawn boxes (not on zoomed-out icons).
+ if(SIDE){const isB=n=>cw>=75||n.box,hw=cw/2,hh=ch/2,r=Math.max(2.6,ch*.045),lw=Math.max(1.2,Math.min(k*1.5,r*.6)),dots=new Map();
+  const put=(x,y,c)=>{if(x<-r||x>W+r||y<-r||y>H+r)return;dots.set(Math.round(x)+','+Math.round(y),[x,y,c])};
+  ALL.forEach(n=>{if(!n.p)return;const q=N[n.p],nb=isB(n),qb=isB(q);if(!nb&&!qb)return;
+   const xs=edgeMx(n,q,mt)*k+tx,nx=n.x*k+tx,ny=n.y*k+ty,qx=q.x*k+tx,qy=q.y*k+ty,c=ncol(n);
+   if(nb&&xs<nx-hw-1)put(nx-hw,ny,c);
+   if(qb){if(xs>qx+hw+1)put(qx+hw,qy,c);else if(xs<qx-hw-1)put(qx-hw,qy,c);
+    else if(Math.abs(xs-qx)<hw-hh*.2){if(ny<qy-hh-1)put(xs,qy-hh,c);if(ny>qy+hh+1)put(xs,qy+hh,c)}}});
+  dots.forEach(([x,y,c])=>{ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle='#04120f';ctx.fill();ctx.lineWidth=lw;ctx.strokeStyle=c;ctx.stroke()})}}
 // ===== TIMELINE BAR (side view) =====
 const ERAS=[[3800,2500,'Archean','Ar'],[2500,541,'Proterozoic','Pr'],[541,252,'Paleozoic','Pz'],[252,66,'Mesozoic','Mz'],[66,0,'Cenozoic','Cz']],
  STEPS=[1000,500,250,100,50,25,10,5,2,1,.5,.25,.1,.05,.01],
@@ -2047,9 +2247,9 @@ const barAt=(px,py)=>BITEMS.slice().reverse().find(o=>px>=o.x0-2&&px<=o.x0+o.w+2
 function bchar(q,px){ctx.save();ctx.font=q.font;let i=0,a=0;for(;i<q.t.length;i++){const b=ctx.measureText(q.t.slice(0,i+1)).width;if(px-q.x0<(a+b)/2)break;a=b}ctx.restore();return i}
 function boxAt(px,py){if(extAt(px,py))return null;const w=CW*k,h=CH*k;if(w<MINB)return null;return ALL.find(n=>(w>=75||n.box)&&Math.abs(px-n.x*k-tx)<=w/2&&Math.abs(py-n.y*k-ty)<=h/2)||null}
 // Geometry of a box label (line 0 = common name, 1 = scientific name). Must match the text drawn in draw().
-function label(n,line){const w=CW*k,h=CH*k,mw=w-h*1.3,t=line?n.s:n.n,st=line?'italic':'bold';let f=h*(line?.25:.33);
- ctx.save();ctx.font=st+' '+f+'px Georgia';const m=ctx.measureText(t).width;if(m>mw)f*=mw/m;ctx.restore();
- return{t,f,font:st+' '+f+'px Georgia',x:n.x*k+tx-w/2+h*.3,y:n.y*k+ty+h*(line?.19:-.14)}}
+function label(n,line){const w=CW*k,h=CH*k,mw=w-h*1.3,t=line?n.s:n.n,st=line?'italic':'bold';let f=line?h*.25:nameFit(n,h,mw).f;
+ ctx.save();ctx.font=st+' '+f+'px Georgia';const m=ctx.measureText(t).width;if(m>mw)f*=mw/m;ctx.restore();const fw=Math.min(m,mw);
+ return{t,f,font:st+' '+f+'px Georgia',x:n.x*k+tx-w/2+h*.3+mw/2-fw/2,y:n.y*k+ty+h*(line?.19:sciOn()?-.14:0)}}
 function charAt(L,px){ctx.save();ctx.font=L.font;let i=0,a=0;for(;i<L.t.length;i++){const b=ctx.measureText(L.t.slice(0,i+1)).width;if(px-L.x<(a+b)/2)break;a=b}ctx.restore();return i}
 const selText=()=>bsel?bsel.t.slice(Math.min(bsel.a,bsel.b),Math.max(bsel.a,bsel.b)):sel?(sel.line?N[sel.id].s:N[sel.id].n).slice(Math.min(sel.a,sel.b),Math.max(sel.a,sel.b)):'';
 function toast(m){const e=document.getElementById('toast');e.textContent=m;e.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>e.style.display='none',1500)}
@@ -2063,9 +2263,10 @@ const KMAX=()=>Math.min(14,Math.max(230,W*.22)/CW);
 function zoomAt(f,px,py){fly++;hideInfo();const nk=Math.min(KMAX(),Math.max(kmin*.8,k*f));f=nk/k;tx=px-(px-tx)*f;ty=py-(py-ty)*f;k=nk}
 let lastPT='mouse';
 // Right-click a box: collapse the branch under it. On a box with nothing open beneath it, collapse the group it belongs to (closing the box itself).
-let rScrolled=false; // set when the wheel is used with the right button held, so releasing it doesn't collapse anything
+let rScrolled=false,rs=null; // rs = where a right-button hold started; moving the mouse up/down then drives the right-hand scroll slider // set when the wheel is used with the right button held, so releasing it doesn't collapse anything
 cv.addEventListener('contextmenu',e=>e.preventDefault());
-cv.addEventListener('pointerdown',e=>{if(e.button==2)rScrolled=false});
+cv.addEventListener('pointerdown',e=>{if(e.button==2){rScrolled=false;rs={y:e.clientY,ty}}});
+['pointerup','pointercancel'].forEach(t=>cv.addEventListener(t,()=>{rs=null}));
 cv.addEventListener('pointerup',e=>{if(e.button!=2||e.pointerType!='mouse'||rScrolled)return;const n=hit(e.clientX,e.clientY);if(!n)return;hideInfo();fly++;
  let t=n;if(!(kids[n.id]&&kids[n.id].length&&isOpen(n.id)))t=n.p?N[n.p]:null;
  if(t&&t.id!='luca'&&kids[t.id]&&kids[t.id].length){setOpen(t.id,false);rd()}});
@@ -2088,9 +2289,13 @@ cv.addEventListener('wheel',hideExt,{passive:true});
 cv.addEventListener('pointerdown',e=>{{const x=extAt(e.clientX,e.clientY);if(!x)hideExt();else if(e.button==0){if(extOpen===x[0]){hideExt();if(!DROPS.has(x[0])){const now=performance.now();DROPS.set(x[0],now);LINES.set(x[0],now);startTrace(x[0]);rd()}}else showExt(x)}}cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);fly++;hideInfo();lastPT=e.pointerType;down=ptr.size==1&&e.button==0?{x:e.clientX,y:e.clientY}:null;
  sel=null;bsel=null;const bi=TREE&&!TOP&&ptr.size==1&&e.button==0?barAt(e.clientX,e.clientY):null;
  if(bi){const a=bchar(bi,e.clientX);bsel={key:bi.key,t:bi.t,font:bi.font,x0:bi.x0,a,b:a,p:e.pointerId,x:e.clientX,drag:false};down=null}
- const n=!bi&&ptr.size==1&&e.button==0?boxAt(e.clientX,e.clientY):null;
- if(n){const line=e.clientY>n.y*k+ty+CH*k*.025?1:0,a=charAt(label(n,line),e.clientX);sel={id:n.id,line,a,b:a,p:e.pointerId,x:e.clientX,drag:false}}rd()});
+ let n=!bi&&ptr.size==1&&e.button==0?boxAt(e.clientX,e.clientY):null;if(n&&!sciOn()&&nameFit(n,CH*k,CW*k-CH*k*1.3).lines.length>1)n=null; // a wrapped name can't be drag-selected
+ if(n){const line=sciOn()&&e.clientY>n.y*k+ty+CH*k*.025?1:0,a=charAt(label(n,line),e.clientX);sel={id:n.id,line,a,b:a,p:e.pointerId,x:e.clientX,drag:false}}rd()});
 cv.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;
+ // Right mouse button held: moving the mouse up/down slides the right-hand scroll slider, so you can scroll without moving over to it.
+ if(rs&&e.pointerType=='mouse'&&(e.buttons&2)){const dy=e.clientY-rs.y;if(Math.abs(dy)>3)rScrolled=true;
+  if(rScrolled){const r=zb.getBoundingClientRect(),[lo,hi]=slim(),th=Math.max(1,r.height-26);fly++;hideInfo();ty=Math.min(hi,Math.max(lo,rs.ty-dy*(hi-lo)/th))}
+  ptr.set(e.pointerId,[e.clientX,e.clientY]);rd();return}
  if(bsel&&bsel.p!=null){if(ptr.size==1){if(Math.abs(e.clientX-bsel.x)>4)bsel.drag=true;if(bsel.drag)bsel.b=bchar(bsel,e.clientX);ptr.set(e.pointerId,[e.clientX,e.clientY]);rd();return}bsel=null}
  if(sel&&sel.p!=null){if(ptr.size==1){if(Math.abs(e.clientX-sel.x)>4)sel.drag=true;if(sel.drag){down=null;sel.b=charAt(label(N[sel.id],sel.line),e.clientX)}ptr.set(e.pointerId,[e.clientX,e.clientY]);rd();return}sel=null}
  if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>8)down=null;const o=ptr.get(e.pointerId);
@@ -2104,7 +2309,7 @@ const info=document.getElementById('info');
 const EX={d_pisa:228,d_leso:190,d_gena:66,d_neor:66,d_herr:201,d_coel:183,d_cera:66,d_teta:66,d_mega:85,d_allo:85,d_mani:66,d_rioj:201,d_mass:183,d_vulc:175,d_mame:114,d_neos:66,d_dipl:90,d_macr:66,d_hete:100,d_thyr:66,d_cerp:66,d_marg:66,d_opod:66,v_megadictyon:505,v_kerygmachela:505,v_pambdelurion:505,v_opabiniidae:505,v_radiodonta:370,v_erratus:505,v_sunella:505,v_isoxyidae:490,v_fengzhengia:510,v_kylinxia:510,v_megacheira:400,v_kiisortoqia:510,v_bushizheia:510,v_artiopoda:252,v_fuxianhuiida:500,v_hymenocarina:470,v_dinornithiformes:.0006,v_aepyornithiformes:.001,v_juncitarsus:46,v_palaelodidae:5,trilo:252,ftik:375,ftyr:66,fcer:66,fbra:100,fste:100,fdro:66,dino:66,orni:66,saur:66,sauro:66,ther:66,dcoe:66,dpar:66,gspi:95,gall:145,gomm:66,gtrd:66,gank:66,ghad:66,gdip:145,anom:500,hall:500,charn:540,dick:540,kimb:540,gryp:1000,bangio:1000,xspin:93,xallo:145,xornm:68,xtroo:74,xank:66,xhad:66,xdip:145,trex:66,tric:66,brach:150,steg:150,velo:71,xbary:125,xsuch:112,xcera:148,xcarn:69,xmaju:66,xcarc:94,xgiga:97,xacro:110,xguan:157,xyuty:122,xdasp:74,xgorg:75,xalbe:69,xtarb:68,xstru:75,xorni:67,xbeip:122,xther:66,xcaud:122,xovir:71,xciti:71,xgigan:84,xcomp:148,xsino:122,xdein:108,xutah:125,xdrom:74,xmicr:119,xmei:122,xsaur:71,xplat:204,xapat:151,xbaro:148,xcama:148,xgira:148,xsaup:108,xargn:94,xpata:100,xsalt:66,xkent:150,xeuop:75,xpina:71,iguan:122,xpara:73,xmaia:75,xcory:75,xpach:66,xstgc:75,xstyr:75,xcent:75,xpchy:72,xrham:148,xptdn:84,xqzal:66,gcer:145,gabe:66,gcar:90,gcom:110,gther:66,govi:66,gtit:66,gpac:66,gcam:145,gpla:201,spmo:66,pter:66,xpdac:148,msau:66,xtylo:80,xmosa:66,icht:93,xshon:227,xopht:150,ples:66,xlio:155,xkron:105,xelas:79,plco:359,xdunk:358,fotd:3.6,xmega:3.6,xsahe:6,xardi:4.3,xaust:3,xpnth:1.2,xhabi:1.65,xerec:.11,xnean:.04,cddus:.00015,ctpro:20,ctpr1:22,ctpr2:20,ctpr3:19,ctpse:10,ctps1:11,ctps2:10,ctps3:9,ctpsl:10,ctmac:.0115,cthyp:7,cthy1:12,cthy2:11,cthy3:9,cthy4:8,cthy5:7,ctsiv:9,ctsi1:9,ctsty:9,ctst1:11,ctst2:10,ctmio:6,ctmi1:7,ctmi2:6};
 Object.assign(EX,EX6);
 const GN={L:'Earliest life',B:'Bacteria',A:'Archaea',E:'Protists &amp; other eukaryotes',P:'Plants &amp; algae',F:'Fungi',I:'Invertebrates',C:'Early chordates',S:'Fish',AM:'Amphibians &amp; early tetrapods',R:'Reptiles &amp; dinosaurs',V:'Birds',M:'Mammals'};
-const TN={rod:'rod-shaped bacterium',coccus:'chain of round bacteria',spirillum:'spiral bacterium',archaeon:'archaeal cell',proto:'early cell cluster',strom:'stromatolite layers',amoeba:'amoeba',parameci:'ciliate cell',diatom:'diatom shell',foram:'coiled shell',radio:'radiolarian skeleton',frond:'frond',feather:'feather',leaf:'leaf',horsetail:'horsetail stem',mush:'mushroom',hyphae:'fungal threads',trilo:'armored body',star:'starfish',worm:'segmented body',fish:'fish skeleton',tetra:'four-legged skeleton',skull:'skull'};
+const TN={rod:'rod-shaped bacterium',coccus:'chain of round bacteria',spirillum:'spiral bacterium',archaeon:'archaeal cell',proto:'early cell cluster',strom:'stromatolite layers',amoeba:'amoeba',parameci:'ciliate cell',diatom:'diatom shell',foram:'coiled shell',radio:'radiolarian skeleton',frond:'frond',feather:'feather',leaf:'leaf',horsetail:'horsetail stem',mush:'mushroom',hyphae:'fungal threads',trilo:'armored body',star:'starfish',worm:'segmented body',ceph:'mantle, fins and arms',fish:'fish skeleton',tetra:'four-legged skeleton',skull:'skull'};
 const PER=[[0,2.6,'Quaternary'],[2.6,23,'Neogene'],[23,66,'Paleogene'],[66,145,'Cretaceous'],[145,201,'Jurassic'],[201,252,'Triassic'],[252,299,'Permian'],[299,359,'Carboniferous'],[359,419,'Devonian'],[419,444,'Silurian'],[444,485,'Ordovician'],[485,541,'Cambrian']];
 const fmt=t=>t>=1000?(t/1000).toFixed(1)+' billion years ago':t>=1?Math.round(t)+' million years ago':t<.001?Math.round(t*1e6)+' years ago':Math.round(t*1000)+',000 years ago';
 const era=t=>t<541?(t<66?'Cenozoic':t<252?'Mesozoic':'Paleozoic')+' · '+PER.find(a=>t>=a[0]&&t<a[1])[2]:t>=2500?'Archean Eon':'Proterozoic Eon';
@@ -2154,9 +2359,11 @@ cv.addEventListener('wheel',e=>{e.preventDefault();const dy=e.deltaY*(e.deltaMod
  else zoomAt(Math.exp(-dy*(e.ctrlKey?.01:.0015)),e.clientX,e.clientY); // plain wheel or trackpad pinch: zoom
  rd()},{passive:false});
 const zb=document.getElementById('zb'),zt=document.getElementById('zt');
-function zlim(){const lo=Math.log(kmin*.8),hi=Math.log(KMAX());return[lo,Math.max(hi,lo+.01)]}
-function syncZ(){const[lo,hi]=zlim(),t=Math.min(1,Math.max(0,(Math.log(k)-lo)/(hi-lo))),h=zb.clientHeight-26;zt.style.top=(1-t)*h+'px'}
-function zdrag(e){const r=zb.getBoundingClientRect(),t=Math.min(1,Math.max(0,1-(e.clientY-r.top-13)/(r.height-26))),[lo,hi]=zlim();zoomAt(Math.exp(lo+t*(hi-lo))/k,W/2,H/2);rd()}
+// The right-hand slider scrolls the tree up and down: thumb at the top = top of the tree in view, thumb at the bottom = bottom of the tree.
+// (Zoom is still pinch / mouse wheel.) Range comes from the tree's current height at the current zoom.
+function slim(){const y0=TREE?BOX.y0:-MAXR-150,y1=TREE?BOX.y1:MAXR+150,pt=TREE&&!TOP?90:60,pb=80,a=pt-y0*k,b=H-pb-y1*k;return[Math.min(a,b),Math.max(a,b)]} // [lowest ty, highest ty]
+function syncZ(){const[lo,hi]=slim(),t=hi-lo>1?Math.min(1,Math.max(0,(hi-ty)/(hi-lo))):0,h=zb.clientHeight-26;zt.style.top=t*h+'px'}
+function zdrag(e){const r=zb.getBoundingClientRect(),t=Math.min(1,Math.max(0,(e.clientY-r.top-13)/(r.height-26))),[lo,hi]=slim();fly++;hideInfo();ty=hi-t*(hi-lo);rd()}
 let zon=false;
 zb.addEventListener('pointerdown',e=>{zon=true;zb.setPointerCapture(e.pointerId);e.preventDefault();zdrag(e)});
 zb.addEventListener('pointermove',e=>{if(zon)zdrag(e)});
